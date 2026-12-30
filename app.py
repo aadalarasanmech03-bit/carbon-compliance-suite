@@ -111,6 +111,88 @@ if module == "1. Maritime Emissions & EU ETS":
         file_name=f"maritime_emissions_{reporting_year}.csv",
         mime="text/csv",
     )
+    # --- DAY 5 ADD-ON: BULK FLEET VOYAGE UPLOADER ---
+    st.divider()
+    st.subheader("📂 Bulk Fleet Voyage Processor (CSV / Excel)")
+    st.markdown(
+        "Upload a multi-vessel noon/voyage summary sheet to calculate fleet-wide **CO₂, EU ETS, and CII ratings** in one click."
+    )
+
+    # 1. Provide a downloadable sample template so users match exact column headers
+    template_df = pd.DataFrame(
+        [
+            {
+                "Vessel_Name": "MT. BHARAT",
+                "Vessel_Type": "Tanker",
+                "DWT": 50000,
+                "Distance_NM": 3200,
+                "Fuel_Type": "HFO (Heavy Fuel Oil)",
+                "Fuel_Consumed_MT": 450,
+                "Voyage_Scope": "Intra-EU (100%)",
+            },
+            {
+                "Vessel_Name": "MV. OASIS STAR",
+                "Vessel_Type": "Bulk Carrier",
+                "DWT": 75000,
+                "Distance_NM": 4800,
+                "Fuel_Type": "MDO / MGO (Marine Gas Oil)",
+                "Fuel_Consumed_MT": 380,
+                "Voyage_Scope": "Extra-EU (50%)",
+            },
+        ]
+    )
+
+    st.download_button(
+        label="📄 Download Sample Fleet Template (CSV)",
+        data=template_df.to_csv(index=False).encode("utf-8"),
+        file_name="fleet_voyage_template.csv",
+        mime="text/csv",
+    )
+
+    # 2. File uploader for CSV or Excel
+    uploaded_file = st.file_uploader(
+        "Upload Completed Fleet Log (.csv or .xlsx)", type=["csv", "xlsx"]
+    )
+
+    if uploaded_file is not None:
+        try:
+            if uploaded_file.name.endswith(".csv"):
+                fleet_df = pd.read_csv(uploaded_file)
+            else:
+                fleet_df = pd.read_excel(uploaded_file)
+
+            processed_rows = []
+            for _, row in fleet_df.iterrows():
+                calc = calculate_voyage_emissions(
+                    fuel_type=str(row["Fuel_Type"]),
+                    fuel_consumed_mt=float(row["Fuel_Consumed_MT"]),
+                    distance_nm=float(row["Distance_NM"]),
+                    dwt=float(row["DWT"]),
+                    vessel_type=str(row.get("Vessel_Type", "Tanker")),
+                    voyage_scope=str(row.get("Voyage_Scope", "Intra-EU (100%)")),
+                    eua_price_eur=eua_price,
+                    reporting_year=reporting_year,
+                )
+                processed_rows.append({"Vessel_Name": row["Vessel_Name"], **calc})
+
+            results_df = pd.DataFrame(processed_rows)
+
+            # Fleet-wide KPI Summary
+            f1, f2, f3 = st.columns(3)
+            f1.metric("Total Fleet CO₂", f"{results_df['total_co2_mt'].sum():,.2f} MT")
+            f2.metric("Total EUAs Required", f"{results_df['eua_allowances'].sum():,} EUAs")
+            f3.metric("Total Fleet ETS Liability", f"€ {results_df['estimated_ets_cost_eur'].sum():,.2f}")
+
+            st.dataframe(results_df, use_container_width=True, hide_index=True)
+
+            st.download_button(
+                label="📥 Download Full Fleet Audit Report (CSV)",
+                data=results_df.to_csv(index=False).encode("utf-8"),
+                file_name=f"fleet_audit_report_{reporting_year}.csv",
+                mime="text/csv",
+            )
+        except Exception as e:
+            st.error(f"Error processing file. Please ensure columns match the sample template. Details: {e}")
 
 # ==========================================
 # MODULE 2: EU CBAM LIABILITY ESTIMATOR
