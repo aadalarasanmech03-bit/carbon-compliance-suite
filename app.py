@@ -13,7 +13,7 @@ from engine_cbam_esg import (
     calculate_corporate_ghg,
     get_compliance_deadlines,
 )
-
+from db import fetch_voyage_history, save_voyage_record
 # Page Configuration
 st.set_page_config(
     page_title="Carbon & ESG Compliance Suite",
